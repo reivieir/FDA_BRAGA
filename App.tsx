@@ -1,3 +1,4 @@
+import AmigoSecreto from './AmigoSecreto';
 import React, { useState, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createClient } from '@supabase/supabase-js';
@@ -47,7 +48,7 @@ const App = () => {
   // Controles de Telas e Modais
   const [selectedMembroId, setSelectedMembroId] = useState<number | null>(null);
   const [selectedMonth, setSelectedMonth] = useState<string | null>(null); 
-  const [activeModal, setActiveModal] = useState<string | null>(null); 
+  const [activeModal, setActiveModal] = useState<string | null>(new URLSearchParams(location.search).has('amigo') ? 'amigo' : null); 
   const [expandedGrupo, setExpandedGrupo] = useState<number | null>(null);
   const [showLogin, setShowLogin] = useState(false);
   const [senha, setSenha] = useState('');
@@ -180,6 +181,7 @@ const App = () => {
     return { ...m, meses, pago, pendente: Math.max(0, Math.round((getMetaInd(m.nome) - pago) * 100) / 100) };
   });
 
+  if (activeModal === 'amigo') return <AmigoSecreto supabase={supabase} close={()=>{history.replaceState(null,'',location.pathname);setActiveModal(null);}}/>;
   if (activeModal === 'resumo' && resumoAutorizado) {
     const totalPago = resumoMembros.reduce((total, m) => total + m.pago, 0);
     const totalPendente = resumoMembros.reduce((total, m) => total + m.pendente, 0);
@@ -621,6 +623,7 @@ const App = () => {
             <span className="text-[10px] font-black uppercase tracking-widest text-center leading-tight">Resumo de pagamentos</span>
           </button>
           
+          <button onClick={()=>setActiveModal('amigo')} className="bg-[#CBAA61] text-[#061B30] rounded-3xl p-5 font-black shadow-md">🎁 Amigo Secreto</button>
           <button onClick={() => setActiveModal('pagamento')} className="bg-[#CBAA61] hover:bg-[#BCA15D] text-[#061B30] rounded-3xl p-5 flex flex-col items-center justify-center gap-3 transition-transform hover:-translate-y-1 shadow-md">
             <svg className="w-6 h-6 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
             <span className="text-[10px] font-black uppercase tracking-widest text-center leading-tight">Dados PIX</span>

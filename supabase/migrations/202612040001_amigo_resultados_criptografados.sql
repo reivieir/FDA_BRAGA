@@ -22,14 +22,14 @@ BEGIN
   RAISE EXCEPTION 'Chaves criptográficas inválidas';
  END IF;
  PERFORM extensions.dearmor(p_chave_publica);
- SELECT m.id,m.nome,m.grupo INTO r FROM amigo_secreto.membros m JOIN amigo_secreto.grupos g ON g.id=m.grupo
+ SELECT m.id,m.nome,m.grupo,m.telefone INTO r FROM amigo_secreto.membros m JOIN amigo_secreto.grupos g ON g.id=m.grupo
  WHERE m.convite_hash=encode(extensions.digest(p_convite,'sha256'),'hex') AND m.ativo AND m.navegador_hash IS NULL AND g.modo='pendente'
  FOR UPDATE OF m;
  IF NOT FOUND THEN RAISE EXCEPTION 'Convite inválido ou já utilizado'; END IF;
  UPDATE amigo_secreto.membros SET navegador_hash=encode(extensions.digest(p_navegador,'sha256'),'hex'),convite_hash=null,convite_recusado=false,
  chave_publica_pgp=p_chave_publica,chave_privada_protegida=p_chave_privada,codigo_pessoal_hash=p_codigo_hash
  WHERE id=r.id;
- RETURN jsonb_build_object('id',r.id,'nome',r.nome);
+ RETURN jsonb_build_object('id',r.id,'nome',r.nome,'telefone',r.telefone);
 END $function$;
 
 CREATE OR REPLACE FUNCTION public.fda_amigo_confirmar_revelacao(p_codigo text, p_navegador text)

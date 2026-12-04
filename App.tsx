@@ -536,10 +536,14 @@ const App = () => {
     const saidaM = saidasReais.filter(s => s.mes === mesDb).reduce((acc, s) => acc + Number(s.valor), 0);
     const meta = getMetaMensal(mesDb);
     saldoAcumuladoLoop = saldoAcumuladoLoop + arrec + rendM - saidaM;
-    return { mesAbbr, arrec, rendM, saidaM, saldo: saldoAcumuladoLoop, meta };
+    // Chopp de dezembro/2026: acrescentar somente ao saldo exibido neste mês,
+    // preservando integralmente os fechamentos anteriores e as métricas de entrada/saída.
+    const choppNoSaldo = mesDb === 'Dezembro' && choppRecebidoCentavos > 0;
+    const saldoExibido = choppNoSaldo ? saldoAtual + choppRecebidoCentavos / 100 : saldoAcumuladoLoop;
+    return { mesAbbr, arrec, rendM, saidaM, saldo: saldoExibido, meta, choppNoSaldo };
   });
 
-  const dadosEvolucao = evolucaoCompleta.filter(item => item.arrec > 0 || item.rendM > 0 || item.saidaM > 0).reverse();
+  const dadosEvolucao = evolucaoCompleta.filter(item => item.arrec > 0 || item.rendM > 0 || item.saidaM > 0 || item.choppNoSaldo).reverse();
 
   // --- APP PRINCIPAL (Estilo Fintech Bank Card) ---
   return (
@@ -701,6 +705,7 @@ const App = () => {
               <div>
                  <h2 className="text-xl md:text-2xl font-black text-[#061B30] uppercase tracking-widest">Evolução Mensal</h2>
                  <p className="text-[10px] text-gray-500 uppercase tracking-widest mt-1 font-bold">Histórico de Performance</p>
+                 <p className="text-[10px] text-gray-500 mt-2">Dezembro inclui o Chopp recebido no saldo. Fechamentos anteriores preservados.</p>
               </div>
               <button onClick={() => setActiveModal(null)} className="text-gray-400 hover:text-red-500 font-black text-3xl leading-none transition-colors">×</button>
             </div>
@@ -724,7 +729,10 @@ const App = () => {
                      <td className="py-4 pr-1 text-[#0D6B8C]">{item.arrec > 0 ? item.arrec.toLocaleString('pt-BR') : '—'}</td>
                      <td className="py-4 pr-1 text-emerald-600">{item.rendM > 0 ? `+${item.rendM.toLocaleString('pt-BR')}` : '—'}</td>
                      <td className="py-4 pr-1 text-red-500">{item.saidaM > 0 ? `-${item.saidaM.toLocaleString('pt-BR')}` : '—'}</td>
-                     <td className="py-4 pr-1 text-[#CBAA61] whitespace-nowrap">R$ {item.saldo.toLocaleString('pt-BR')}</td>
+                     <td className="py-4 pr-1 text-[#CBAA61] whitespace-nowrap">
+                       R$ {item.saldo.toLocaleString('pt-BR')}
+                       {item.choppNoSaldo&&<div className="text-[9px] font-semibold text-emerald-600">Inclui Chopp: +{moeda(choppRecebidoCentavos/100)}</div>}
+                     </td>
                      <td className={`py-4 text-right ${item.arrec >= item.meta ? 'text-emerald-500' : 'text-gray-400'}`}>
                        {item.arrec > 0 ? `${((item.arrec/item.meta)*100).toFixed(0)}%` : '0%'}
                      </td>

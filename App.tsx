@@ -1,4 +1,5 @@
 import AmigoSecreto from './AmigoSecreto';
+import Chopp from './Chopp';
 import React, { useState, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createClient } from '@supabase/supabase-js';
@@ -44,6 +45,7 @@ const App = () => {
   const [saidas, setSaidas] = useState<any[]>([]);
   const [docs, setDocs] = useState<any[]>([]);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [choppRecebidoCentavos, setChoppRecebidoCentavos] = useState<number>(0);
   
   // Controles de Telas e Modais
   const [selectedMembroId, setSelectedMembroId] = useState<number | null>(null);
@@ -109,7 +111,8 @@ const App = () => {
   ];
 
   useEffect(() => { 
-    fetchAll(); 
+    fetchAll();
+    supabase.rpc('fda_chopp_consultar').then(({data,error})=>{if(!error&&data)setChoppRecebidoCentavos(Number(data.total_pago_centavos||0));});
   }, []);
 
   const fetchAll = async () => {
@@ -182,6 +185,7 @@ const App = () => {
   });
 
   if (activeModal === 'amigo') return <AmigoSecreto supabase={supabase} close={()=>{history.replaceState(null,'',location.pathname);setActiveModal(null);}}/>;
+  if (activeModal === 'chopp') return <Chopp supabase={supabase} close={()=>setActiveModal(null)} onPayment={setChoppRecebidoCentavos}/>;
   if (activeModal === 'resumo' && resumoAutorizado) {
     const totalPago = resumoMembros.reduce((total, m) => total + m.pago, 0);
     const totalPendente = resumoMembros.reduce((total, m) => total + m.pendente, 0);
@@ -597,6 +601,7 @@ const App = () => {
           <div className="relative z-10 mb-8">
             <p className="text-[10px] text-white/60 font-black uppercase tracking-widest mb-2">Nosso Saldo</p>
             <h1 className="text-5xl font-black tracking-tighter">R$ {saldoAtual.toLocaleString('pt-BR')}</h1>
+            <p className="mt-3 text-xs font-bold text-emerald-200">🍺 Chopp recebido (separado): {(choppRecebidoCentavos/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</p>
           </div>
 
           {/* META BRAGANÇA & PROGRESSO */}
@@ -618,6 +623,11 @@ const App = () => {
 
         {/* MÓDULOS DE AÇÃO */}
         <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mt-8">
+          <button onClick={()=>setActiveModal('chopp')} className="bg-[#CBAA61] hover:bg-[#BCA15D] text-[#061B30] rounded-3xl p-5 flex flex-col items-center justify-center gap-3 transition-transform hover:-translate-y-1 shadow-md">
+            <span aria-hidden="true" className="text-3xl">🍺</span>
+            <span className="text-[10px] font-black uppercase tracking-widest text-center leading-tight">Chopp</span>
+            <span className="text-[9px] font-bold opacity-80">180 L · 8 participantes</span>
+          </button>
           <button onClick={() => { setResumoAutorizado(false); setSenhaResumo(''); setErroResumo(''); setShowLogin(false); setSenha(''); setActiveModal('resumo'); }} className="bg-[#CBAA61] hover:bg-[#BCA15D] text-[#061B30] rounded-3xl p-5 flex flex-col items-center justify-center gap-3 transition-transform hover:-translate-y-1 shadow-md">
             <svg aria-hidden="true" className="w-6 h-6 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6M8 4H6a2 2 0 00-2 2v14h16V6a2 2 0 00-2-2h-2M8 2h8v4H8z" /></svg>
             <span className="text-[10px] font-black uppercase tracking-widest text-center leading-tight">Resumo de pagamentos</span>

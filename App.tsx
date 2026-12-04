@@ -599,9 +599,9 @@ const App = () => {
 
           {/* SALDO PRINCIPAL */}
           <div className="relative z-10 mb-8">
-            <p className="text-[10px] text-white/60 font-black uppercase tracking-widest mb-2">Nosso Saldo</p>
+            <p className="text-[10px] text-white/60 font-black uppercase tracking-widest mb-2">Saldo real da conta</p>
             <h1 className="text-5xl font-black tracking-tighter">R$ {saldoAtual.toLocaleString('pt-BR')}</h1>
-            <p className="mt-3 text-xs font-bold text-emerald-200">🍺 Chopp recebido (separado): {(choppRecebidoCentavos/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</p>
+            <p className="mt-3 text-xs font-bold text-emerald-200">🍺 Saldo considerando Chopp: {(saldoAtual+choppRecebidoCentavos/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</p>
           </div>
 
           {/* META BRAGANÇA & PROGRESSO */}
@@ -623,20 +623,19 @@ const App = () => {
 
         {/* MÓDULOS DE AÇÃO */}
         <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mt-8">
+          <button onClick={()=>setActiveModal('amigo')} className="bg-[#CBAA61] hover:bg-[#BCA15D] text-[#061B30] rounded-3xl p-5 flex flex-col items-center justify-center gap-3 transition-transform hover:-translate-y-1 shadow-md">
+            <svg aria-hidden="true" className="w-6 h-6 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8H8.5A2.5 2.5 0 1 1 11 5.5L12 8zm0 0h3.5A2.5 2.5 0 1 0 13 5.5L12 8z"/></svg>
+            <span className="text-[10px] font-black uppercase tracking-widest text-center leading-tight">Amigo Secreto</span>
+          </button>
           <button onClick={()=>setActiveModal('chopp')} className="bg-[#CBAA61] hover:bg-[#BCA15D] text-[#061B30] rounded-3xl p-5 flex flex-col items-center justify-center gap-3 transition-transform hover:-translate-y-1 shadow-md">
-            <span aria-hidden="true" className="text-3xl">🍺</span>
+            <svg aria-hidden="true" className="w-6 h-6 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 3v2M7 5h4l2 6M5 13h12M6 13v6h10v-6M18 4v3m-2-1h4M8 16h6" /></svg>
             <span className="text-[10px] font-black uppercase tracking-widest text-center leading-tight">Chopp</span>
-            <span className="text-[9px] font-bold opacity-80">180 L · 8 participantes</span>
           </button>
           <button onClick={() => { setResumoAutorizado(false); setSenhaResumo(''); setErroResumo(''); setShowLogin(false); setSenha(''); setActiveModal('resumo'); }} className="bg-[#CBAA61] hover:bg-[#BCA15D] text-[#061B30] rounded-3xl p-5 flex flex-col items-center justify-center gap-3 transition-transform hover:-translate-y-1 shadow-md">
             <svg aria-hidden="true" className="w-6 h-6 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6M8 4H6a2 2 0 00-2 2v14h16V6a2 2 0 00-2-2h-2M8 2h8v4H8z" /></svg>
             <span className="text-[10px] font-black uppercase tracking-widest text-center leading-tight">Resumo de pagamentos</span>
           </button>
           
-          <button onClick={()=>setActiveModal('amigo')} className="bg-[#CBAA61] hover:bg-[#BCA15D] text-[#061B30] rounded-3xl p-5 flex flex-col items-center justify-center gap-3 transition-transform hover:-translate-y-1 shadow-md">
-            <svg aria-hidden="true" className="w-6 h-6 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8H8.5A2.5 2.5 0 1 1 11 5.5L12 8zm0 0h3.5A2.5 2.5 0 1 0 13 5.5L12 8z"/></svg>
-            <span className="text-[10px] font-black uppercase tracking-widest text-center leading-tight">Amigo Secreto</span>
-          </button>
           <button onClick={() => setActiveModal('pagamento')} className="bg-[#CBAA61] hover:bg-[#BCA15D] text-[#061B30] rounded-3xl p-5 flex flex-col items-center justify-center gap-3 transition-transform hover:-translate-y-1 shadow-md">
             <svg className="w-6 h-6 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
             <span className="text-[10px] font-black uppercase tracking-widest text-center leading-tight">Dados PIX</span>

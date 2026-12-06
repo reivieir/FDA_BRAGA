@@ -55,8 +55,8 @@ const btn='rounded-xl bg-[#0D6B8C] text-white px-4 py-3 font-bold disabled:opaci
 const draw=async(mode:string)=>{if(confirm('Realizar sorteio? Todos os participantes devem ter aceitado o convite e guardado o código pessoal.'))await run(mode,{p_confirmacao:'unico'});};
 const reenviarCodigo=(p:any)=>{
  const url=location.origin+location.pathname+'?amigo=recuperar&participante='+encodeURIComponent(p.id);
- const mensagem='Olá, '+p.nome+'! 🎁\\n\\nVocê pode recuperar seu código pessoal do Amigo Secreto de '+data.nome+' pelo link abaixo:\\n'+url+
- '\\n\\nAbra no MESMO NAVEGADOR em que aceitou o convite. Se o código estiver salvo, ele aparecerá e você poderá enviá-lo para seu próprio WhatsApp.\\n\\n'+
+ const mensagem='Olá, '+p.nome+'! 🎁\n\nVocê pode recuperar seu código pessoal do Amigo Secreto de '+data.nome+' pelo link abaixo:\n'+url+
+ '\n\nAbra no MESMO NAVEGADOR em que aceitou o convite. Se o código estiver salvo, ele aparecerá e você poderá enviá-lo para seu próprio WhatsApp.\n\n'+
  'Se não aparecer, procure no seu WhatsApp a mensagem com o código que você guardou quando aceitou. Por segurança, o organizador não consegue ver ou gerar o mesmo código novamente.';
  const wa='https://wa.me/'+p.telefone+'?text='+encodeURIComponent(mensagem);
  M({id:p.id,href:wa,invite:true});

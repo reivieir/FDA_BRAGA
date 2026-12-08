@@ -1,5 +1,6 @@
 import AmigoSecreto from './AmigoSecreto';
 import Chopp from './Chopp';
+import CadastroNatal from './CadastroNatal';
 import React, { useState, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createClient } from '@supabase/supabase-js';
@@ -50,7 +51,7 @@ const App = () => {
   // Controles de Telas e Modais
   const [selectedMembroId, setSelectedMembroId] = useState<number | null>(null);
   const [selectedMonth, setSelectedMonth] = useState<string | null>(null); 
-  const [activeModal, setActiveModal] = useState<string | null>(new URLSearchParams(location.search).has('amigo') ? 'amigo' : null); 
+  const [activeModal, setActiveModal] = useState<string | null>(new URLSearchParams(location.search).has('amigo') ? 'amigo' : new URLSearchParams(location.search).has('natal') ? 'natal' : null); 
   const [expandedGrupo, setExpandedGrupo] = useState<number | null>(null);
   const [showLogin, setShowLogin] = useState(false);
   const [senha, setSenha] = useState('');
@@ -186,6 +187,7 @@ const App = () => {
 
   if (activeModal === 'amigo') return <AmigoSecreto supabase={supabase} close={()=>{history.replaceState(null,'',location.pathname);setActiveModal(null);}}/>;
   if (activeModal === 'chopp') return <Chopp supabase={supabase} close={()=>setActiveModal(null)} onPayment={setChoppRecebidoCentavos}/>;
+  if (activeModal === 'natal') return <CadastroNatal supabase={supabase} close={()=>{history.replaceState(null,'',location.pathname);setActiveModal(null);}}/>;
   if (activeModal === 'resumo' && resumoAutorizado) {
     const totalPago = resumoMembros.reduce((total, m) => total + m.pago, 0);
     const totalPendente = resumoMembros.reduce((total, m) => total + m.pendente, 0);
@@ -635,6 +637,15 @@ const App = () => {
             <svg aria-hidden="true" className="w-6 h-6 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 3v2M7 5h4l2 6M5 13h12M6 13v6h10v-6M18 4v3m-2-1h4M8 16h6" /></svg>
             <span className="text-[10px] font-black uppercase tracking-widest text-center leading-tight">Chopp</span>
           </button>
+          <button onClick={()=>setActiveModal('natal')} className="bg-[#CBAA61] hover:bg-[#BCA15D] text-[#061B30] rounded-3xl p-5 flex flex-col items-center justify-center gap-3 transition-transform hover:-translate-y-1 shadow-md">
+            <svg aria-hidden="true" className="w-6 h-6 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <rect x="4" y="5" width="16" height="16" rx="2" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+              <path d="M8 10h8M8 14h8M8 18h5" strokeWidth="2" strokeLinecap="round"/>
+              <path d="M8 3v4M16 3v4" strokeWidth="2" strokeLinecap="round"/>
+            </svg>
+            <span className="text-[10px] font-black uppercase tracking-widest text-center leading-tight">Cadastro Natal</span>
+          </button>
+
           <button onClick={() => { setResumoAutorizado(false); setSenhaResumo(''); setErroResumo(''); setShowLogin(false); setSenha(''); setActiveModal('resumo'); }} className="bg-[#CBAA61] hover:bg-[#BCA15D] text-[#061B30] rounded-3xl p-5 flex flex-col items-center justify-center gap-3 transition-transform hover:-translate-y-1 shadow-md">
             <svg aria-hidden="true" className="w-6 h-6 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6M8 4H6a2 2 0 00-2 2v14h16V6a2 2 0 00-2-2h-2M8 2h8v4H8z" /></svg>
             <span className="text-[10px] font-black uppercase tracking-widest text-center leading-tight">Resumo de pagamentos</span>

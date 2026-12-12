@@ -1,4 +1,4 @@
-import React,{useMemo,useState} from "react";
+import React,{useEffect,useMemo,useState} from "react";
 
 type Item={
   id:string;tipo:"pix"|"mercado";estabelecimento:string;
@@ -27,6 +27,9 @@ export default function Compras({supabase,close}:Props){
   const [arquivo,F]=useState<File|null>(null);
   const [incluirTotal,INC]=useState(true);
   const [itens,IT]=useState<Item[]>([]);
+  const [itensPublicos,PUB]=useState<Item[]>([]);
+  const [carregandoPublico,CP]=useState(true);
+  const [erroPublico,EP]=useState("");
   const [carregando,B]=useState(false);
   const [abrindo,AB]=useState<string|null>(null);
   const [erro,E]=useState("");
@@ -50,6 +53,23 @@ export default function Compras({supabase,close}:Props){
     if(data?.error)throw new Error(data.error);
     return data;
   };
+  const consultarPublico=async()=>{
+    const {data,error}=await supabase.rpc("fda_compras_listagem_publica");
+    if(error)throw error;
+    PUB(Array.isArray(data)?data:[]);
+    EP("");
+  };
+  useEffect(()=>{
+    let ativo=true;
+    CP(true);
+    supabase.rpc("fda_compras_listagem_publica").then(({data,error}:any)=>{
+      if(!ativo)return;
+      if(error)EP(error.message||"Erro ao consultar a lista.");
+      else {PUB(Array.isArray(data)?data:[]);EP("");}
+      CP(false);
+    }).catch((ex:any)=>{if(ativo){EP(ex.message||"Erro de conexão.");CP(false);}});
+    return()=>{ativo=false;};
+  },[supabase]);
   const consultar=async(secret=senha)=>{
     const data=await api({action:"list",senha:secret});
     IT(Array.isArray(data?.itens)?data.itens:[]);
@@ -81,6 +101,7 @@ export default function Compras({supabase,close}:Props){
     try{
       await api(form);
       await consultar();
+      await consultarPublico();
       EST("");V("");OBS("");F(null);INC(true);
       const fileEl=document.getElementById("fda-arquivo-compras") as HTMLInputElement|null;
       if(fileEl)fileEl.value="";
@@ -105,10 +126,18 @@ export default function Compras({supabase,close}:Props){
     try{
       await api({action:"delete",senha,id:p.id});
       await consultar();
+      await consultarPublico();
       OK("Documento e lançamento excluídos.");
     }catch(ex:any){E(ex.message||"Erro ao excluir.");}
     finally{B(false);}
   };
+  const mesesPublicos=useMemo(()=>Array.from(new Set(itensPublicos.map(p=>p.data_compra.slice(0,7)))).sort().reverse(),[itensPublicos]);
+  const filtradosPublicos=useMemo(()=>itensPublicos.filter(p=>
+    (tipoFiltro==="todos"||p.tipo===tipoFiltro)&&
+    (mesFiltro==="todos"||p.data_compra.startsWith(mesFiltro))
+  ),[itensPublicos,tipoFiltro,mesFiltro]);
+  const totalPublico=filtradosPublicos.filter(p=>p.incluir_total).reduce((a,p)=>a+Number(p.valor_centavos),0);
+  const totalPorTipoPublico=(tipoAlvo:Item["tipo"])=>filtradosPublicos.filter(p=>p.tipo===tipoAlvo&&p.incluir_total).reduce((a,p)=>a+Number(p.valor_centavos),0);
   const meses=useMemo(()=>Array.from(new Set(itens.map(p=>p.data_compra.slice(0,7)))).sort().reverse(),[itens]);
   const filtrados=useMemo(()=>itens.filter(p=>
     (tipoFiltro==="todos"||p.tipo===tipoFiltro)&&
@@ -137,14 +166,55 @@ export default function Compras({supabase,close}:Props){
         <h1 className="mt-2 text-3xl font-black">🛒 Compras e comprovantes</h1>
         <p className="mt-2 text-sm text-slate-200">Notas do mercado e comprovantes de Pix, tudo organizado num só lugar.</p>
       </div>
-      {!autorizado?<form className="space-y-4 rounded-3xl bg-white p-5 shadow-sm" onSubmit={entrar}>
+      {!autorizado&&<div className="space-y-4">
+        <div className="rounded-3xl bg-white p-4 shadow-sm space-y-3">
+          <h2 className="text-xl font-black">📋 Compras realizadas</h2>
+          <p className="text-sm text-gray-600">Esta lista é aberta à família. Os arquivos originais, comprovantes de Pix e ações de edição continuam reservados ao administrador.</p>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="rounded-2xl bg-sky-50 p-3"><p className="text-xs text-gray-600">Total das compras</p><p className="text-xl font-black">{moeda(totalPublico)}</p></div>
+            <div className="rounded-2xl bg-gray-100 p-3"><p className="text-xs text-gray-600">Lançamentos</p><p className="text-xl font-black">{filtradosPublicos.length}</p></div>
+            <div className="rounded-2xl bg-gray-50 p-3"><p className="text-xs text-gray-600">Mercado</p><p className="text-lg font-black">{moeda(totalPorTipoPublico("mercado"))}</p></div>
+            <div className="rounded-2xl bg-gray-50 p-3"><p className="text-xs text-gray-600">Pix</p><p className="text-lg font-black">{moeda(totalPorTipoPublico("pix"))}</p></div>
+          </div>
+          <p className="text-xs text-gray-500">Valores marcados como “Somar ao total”. Documentos duplicados não entram duas vezes no total.</p>
+          <div className="grid grid-cols-2 gap-2">
+            <select className={input} aria-label="Filtrar tipo de compra" value={tipoFiltro} onChange={e=>TF(e.target.value as "todos"|"pix"|"mercado")}>
+              <option value="todos">Todos os tipos</option><option value="mercado">Mercado</option><option value="pix">Pix</option>
+            </select>
+            <select className={input} aria-label="Filtrar mês da compra" value={mesFiltro} onChange={e=>MF(e.target.value)}>
+              <option value="todos">Todos os meses</option>
+              {mesesPublicos.map(m=><option value={m} key={m}>{m.slice(5,7)+"/"+m.slice(0,4)}</option>)}
+            </select>
+          </div>
+          <button type="button" className="rounded-xl border px-3 py-2 text-sm font-bold" disabled={carregandoPublico} onClick={async()=>{
+            CP(true);EP("");
+            try{await consultarPublico();}catch(ex:any){EP(ex.message||"Erro ao atualizar as compras.");}
+            finally{CP(false);}
+          }}>↻ Atualizar compras</button>
+          {erroPublico&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{erroPublico}</p>}
+        </div>
+        {carregandoPublico?<div className="rounded-2xl bg-white p-5 text-sm text-gray-500">Carregando compras...</div>:
+          filtradosPublicos.length===0?<div className="rounded-2xl bg-white p-5 text-sm text-gray-500">Nenhuma compra cadastrada neste filtro.</div>:
+          filtradosPublicos.map(p=><div key={p.id} className="rounded-2xl bg-white p-4 shadow-sm space-y-2">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-[#0D6B8C]">{p.tipo==="pix"?"💸 PIX":"🛒 MERCADO"} · {dia(p.data_compra)}</p>
+                <h3 className="font-black break-words">{p.estabelecimento}</h3>
+              </div>
+              <p className="text-lg font-black whitespace-nowrap">{moeda(p.valor_centavos)}</p>
+            </div>
+            {p.observacao&&<p className="text-sm text-gray-600 break-words">{p.observacao}</p>}
+            {!p.incluir_total&&<p className="text-xs text-gray-500">Registrado sem somar ao total (ex.: nota e Pix da mesma compra).</p>}
+          </div>)}
+      </div>}
+      {!autorizado?<details className="rounded-3xl bg-white p-5 shadow-sm"><summary className="cursor-pointer text-base font-black text-[#0D6B8C]">🔒 ADM: adicionar compras e ver comprovantes</summary><form className="mt-4 space-y-4" onSubmit={entrar}>
         <h2 className="text-xl font-black">🔐 Acesso ao ADM</h2>
         <p className="text-sm text-gray-600">Para proteger informações bancárias presentes nos comprovantes, somente o organizador pode incluir ou abrir os arquivos.</p>
         <label htmlFor="compras-senha" className="block text-sm font-bold">Senha do módulo Compras</label>
         <input id="compras-senha" className={input} type="password" autoComplete="off" value={senha} onChange={e=>S(e.target.value)} placeholder="Sua senha ADM" required/>
         <button className={btn+" w-full"} type="submit" disabled={carregando||!senha}>{carregando?"Verificando...":"Entrar"}</button>
         {erro&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{erro}</p>}
-      </form>:<>
+      </form></details>:<>
         <div className="flex items-center justify-between gap-3 rounded-2xl bg-white p-3">
           <span className="text-sm font-bold text-emerald-700">🔒 Área protegida</span>
           <button type="button" onClick={()=>{A(false);S("");IT([]);E("");OK("");}} className="rounded-xl border border-gray-200 px-3 py-2 text-sm font-bold">Sair do ADM</button>

@@ -2,7 +2,7 @@ import React,{useEffect,useState} from 'react';
 
 type Pessoa={id:number;nome:string;pago_centavos:number};
 type Pagamento={id:number;participante_id:number;nome:string;valor_centavos:number;criado_em:string};
-type ChoppData={litros:number;preco_litro_centavos:number;adiantamento_fornecedor_centavos:number;participantes:Pessoa[];pagamentos:Pagamento[];total_pago_centavos:number};
+type ChoppData={litros:number;preco_litro_centavos:number;ajuste_total_centavos:number;adiantamento_fornecedor_centavos:number;participantes:Pessoa[];pagamentos:Pagamento[];total_pago_centavos:number};
 type Props={supabase:any;close:()=>void;onPayment:(cents:number)=>void};
 const dinheiro=(centavos:number)=> (centavos/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 export default function Chopp({supabase,close,onPayment}:Props){
@@ -55,7 +55,7 @@ export default function Chopp({supabase,close,onPayment}:Props){
     aplicarDados(data);ED(null);VE('');
     OK('Pagamento excluído dos totais. A correção ficou registrada no histórico.');
   };
-  const total=dados?dados.litros*dados.preco_litro_centavos:207000;
+  const total=dados?dados.litros*dados.preco_litro_centavos+Number(dados.ajuste_total_centavos||0):212000;
   const adto=dados?.adiantamento_fornecedor_centavos||45000;
   const pago=dados?.total_pago_centavos||0;
   const pagar=async(e:React.FormEvent)=>{
@@ -78,6 +78,7 @@ export default function Chopp({supabase,close,onPayment}:Props){
       <div className="rounded-3xl bg-[#061B30] p-6 text-white shadow-lg">
         <div className="flex justify-between items-center gap-2"><h1 className="text-3xl font-black">🍺 Chopp</h1><span className="rounded-full bg-white/10 px-3 py-2 text-xs font-bold">{dados?.participantes.length||9} participantes</span></div>
         <p className="mt-3 text-sm text-white/75">180 litros · R$ 11,50 por litro</p>
+        <p className="mt-1 text-xs text-white/70">Base: {dinheiro(dados?dados.litros*dados.preco_litro_centavos:207000)} + ajuste: {dinheiro(dados?.ajuste_total_centavos??5000)}</p>
         <p className="mt-2 text-4xl font-black">{dinheiro(total)}</p>
         <p className="text-xs text-white/70">Valor total do chopp</p>
         <div className="grid grid-cols-2 gap-3 mt-5">

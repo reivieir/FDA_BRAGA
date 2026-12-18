@@ -78,9 +78,9 @@ export default function Chopp({supabase,close,onPayment}:Props){
       <div className="rounded-3xl bg-[#061B30] p-6 text-white shadow-lg">
         <div className="flex justify-between items-center gap-2"><h1 className="text-3xl font-black">🍺 Chopp</h1><span className="rounded-full bg-white/10 px-3 py-2 text-xs font-bold">{dados?.participantes.length||9} participantes</span></div>
         <p className="mt-3 text-sm text-white/75">180 litros · R$ 11,50 por litro</p>
-        <p className="mt-1 text-xs text-white/70">Base: {dinheiro(dados?dados.litros*dados.preco_litro_centavos:207000)} + ajuste: {dinheiro(dados?.ajuste_total_centavos??5000)}</p>
+        <p className="mt-1 text-xs text-white/70">Chopp: {dinheiro(dados?dados.litros*dados.preco_litro_centavos:207000)} + frete: {dinheiro(dados?.ajuste_total_centavos??5000)}</p>
         <p className="mt-2 text-4xl font-black">{dinheiro(total)}</p>
-        <p className="text-xs text-white/70">Valor total do chopp</p>
+        <p className="text-xs text-white/70">Valor total do chopp com frete</p>
         <div className="grid grid-cols-2 gap-3 mt-5">
           <div className="rounded-2xl bg-white/10 p-3"><p className="text-xs text-white/75">Adiantamento ao fornecedor</p><p className="mt-1 text-lg font-black">{dinheiro(adto)}</p></div>
           <div className="rounded-2xl bg-white/10 p-3"><p className="text-xs text-white/75">Restante ao fornecedor</p><p className="mt-1 text-lg font-black">{dinheiro(total-adto)}</p></div>

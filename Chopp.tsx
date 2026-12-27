@@ -55,7 +55,14 @@ export default function Chopp({supabase,close,onPayment}:Props){
     aplicarDados(data);ED(null);VE('');
     OK('Pagamento excluído dos totais. A correção ficou registrada no histórico.');
   };
-  const total=dados?dados.litros*dados.preco_litro_centavos+Number(dados.ajuste_total_centavos||0):212000;
+  const litros=dados?.litros??150;
+  const precoLitro=dados?.preco_litro_centavos??1150;
+  const frete=dados?.ajuste_total_centavos??5000;
+  const total=litros*precoLitro+frete;
+  const quantidade=dados?.participantes.length??0;
+  const cotaBase=quantidade?Math.floor(total/quantidade):0;
+  const resto=quantidade?total%quantidade:0;
+  const cota=(indice:number)=>cotaBase+(indice<resto?1:0);
   const adto=dados?.adiantamento_fornecedor_centavos||45000;
   const pago=dados?.total_pago_centavos||0;
   const pagar=async(e:React.FormEvent)=>{
@@ -76,11 +83,12 @@ export default function Chopp({supabase,close,onPayment}:Props){
     <section className="mx-auto max-w-xl space-y-4">
       <button className="font-bold text-[#0D6B8C]" onClick={close}>← Voltar ao início</button>
       <div className="rounded-3xl bg-[#061B30] p-6 text-white shadow-lg">
-        <div className="flex justify-between items-center gap-2"><h1 className="text-3xl font-black">🍺 Chopp</h1><span className="rounded-full bg-white/10 px-3 py-2 text-xs font-bold">{dados?.participantes.length||9} participantes</span></div>
-        <p className="mt-3 text-sm text-white/75">180 litros · R$ 11,50 por litro</p>
-        <p className="mt-1 text-xs text-white/70">Chopp: {dinheiro(dados?dados.litros*dados.preco_litro_centavos:207000)} + frete: {dinheiro(dados?.ajuste_total_centavos??5000)}</p>
+        <div className="flex justify-between items-center gap-2"><h1 className="text-3xl font-black">🍺 Chopp</h1><span className="rounded-full bg-white/10 px-3 py-2 text-xs font-bold">{dados?quantidade:'…'} participantes</span></div>
+        <p className="mt-3 text-sm text-white/75">{litros} litros · {dinheiro(precoLitro)} por litro</p>
+        <p className="mt-1 text-xs text-white/70">Chopp: {dinheiro(litros*precoLitro)} + frete: {dinheiro(frete)}</p>
         <p className="mt-2 text-4xl font-black">{dinheiro(total)}</p>
         <p className="text-xs text-white/70">Valor total do chopp com frete</p>
+        {quantidade>0&&<div className="mt-4 rounded-2xl bg-white/10 p-3"><p className="text-xs text-white/75">Valor por pessoa ({quantidade} participantes)</p><p className="mt-1 text-2xl font-black">{dinheiro(cotaBase)}{resto>0?' a '+dinheiro(cotaBase+1):''}</p>{resto>0&&<p className="mt-1 text-xs text-white/70">{resto} cotas de {dinheiro(cotaBase+1)} e {quantidade-resto} cotas de {dinheiro(cotaBase)} para fechar o total exato.</p>}</div>}
         <div className="grid grid-cols-2 gap-3 mt-5">
           <div className="rounded-2xl bg-white/10 p-3"><p className="text-xs text-white/75">Adiantamento ao fornecedor</p><p className="mt-1 text-lg font-black">{dinheiro(adto)}</p></div>
           <div className="rounded-2xl bg-white/10 p-3"><p className="text-xs text-white/75">Restante ao fornecedor</p><p className="mt-1 text-lg font-black">{dinheiro(total-adto)}</p></div>
@@ -103,10 +111,10 @@ export default function Chopp({supabase,close,onPayment}:Props){
           <input id="chopp-senha" className={field} type="password" autoComplete="off" value={senha} onChange={e=>S(e.target.value)} placeholder="Informe sua senha ADM"/>
           <p className="text-xs text-gray-600">A senha é validada pelo banco a cada alteração.</p>
         </div>}
-        {carregando?<p>Carregando pagamentos...</p>:dados?.participantes.map(p=><div className="border-b border-gray-100 py-3" key={p.id}>
+        {carregando?<p>Carregando pagamentos...</p>:dados?.participantes.map((p,indice)=><div className="border-b border-gray-100 py-3" key={p.id}>
           <div className="flex justify-between gap-4">
             <span className="font-semibold">{p.nome}</span>
-            <span className={'font-bold tabular-nums '+(p.pago_centavos?'text-emerald-700':'text-gray-400')}>{dinheiro(p.pago_centavos)}</span>
+            <div className="text-right"><span className={'font-bold tabular-nums '+(p.pago_centavos?'text-emerald-700':'text-gray-400')}>Pago: {dinheiro(p.pago_centavos)}</span><p className="text-xs text-gray-500">Cota: {dinheiro(cota(indice))}</p><p className={'mt-1 text-xs font-bold '+(p.pago_centavos<cota(indice)?'text-amber-700':'text-emerald-700')}>{p.pago_centavos<cota(indice)?'Falta: '+dinheiro(cota(indice)-p.pago_centavos):p.pago_centavos>cota(indice)?'Pago a mais: '+dinheiro(p.pago_centavos-cota(indice)):'Quitado'}</p></div>
           </div>
           {admin&&(dados?.pagamentos||[]).filter(x=>x.participante_id===p.id).map(x=><div key={x.id} className="mt-2 rounded-xl bg-[#F4F5F7] p-3">
             {editando===x.id?

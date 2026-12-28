@@ -47,7 +47,7 @@ const App = () => {
   const [saidas, setSaidas] = useState<any[]>([]);
   const [docs, setDocs] = useState<any[]>([]);
   const [isAdmin, setIsAdmin] = useState(false);
-  const [choppRecebidoCentavos, setChoppRecebidoCentavos] = useState<number>(0);
+  const [choppSaldoCentavos, setChoppSaldoCentavos] = useState<number>(0);
   
   // Controles de Telas e Modais
   const [selectedMembroId, setSelectedMembroId] = useState<number | null>(null);
@@ -114,7 +114,7 @@ const App = () => {
 
   useEffect(() => { 
     fetchAll();
-    supabase.rpc('fda_chopp_consultar').then(({data,error})=>{if(!error&&data)setChoppRecebidoCentavos(Number(data.total_pago_centavos||0));});
+    supabase.rpc('fda_chopp_consultar').then(({data,error})=>{if(!error&&data)setChoppSaldoCentavos(Number(data.total_pago_centavos||0)-Number(data.total_pago_fornecedor_centavos??data.adiantamento_fornecedor_centavos??0));});
   }, []);
 
   const fetchAll = async () => {
@@ -187,7 +187,7 @@ const App = () => {
   });
 
   if (activeModal === 'amigo') return <AmigoSecreto supabase={supabase} close={()=>{history.replaceState(null,'',location.pathname);setActiveModal(null);}}/>;
-  if (activeModal === 'chopp') return <Chopp supabase={supabase} close={()=>setActiveModal(null)} onPayment={setChoppRecebidoCentavos}/>;
+  if (activeModal === 'chopp') return <Chopp supabase={supabase} close={()=>setActiveModal(null)} onPayment={setChoppSaldoCentavos}/>;
   if (activeModal === 'natal') return <CadastroNatal supabase={supabase} close={()=>{history.replaceState(null,'',location.pathname);setActiveModal(null);}}/>;
   if (activeModal === 'compras') return <Compras supabase={supabase} close={()=>{history.replaceState(null,'',location.pathname);setActiveModal(null);}}/>;
   if (activeModal === 'resumo' && resumoAutorizado) {
@@ -540,10 +540,10 @@ const App = () => {
     const saidaM = saidasReais.filter(s => s.mes === mesDb).reduce((acc, s) => acc + Number(s.valor), 0);
     const meta = getMetaMensal(mesDb);
     saldoAcumuladoLoop = saldoAcumuladoLoop + arrec + rendM - saidaM;
-    // Chopp de dezembro/2026: acrescentar somente ao saldo exibido neste mês,
+    // Chopp de dezembro/2026: considerar o saldo líquido somente neste mês,
     // preservando integralmente os fechamentos anteriores e as métricas de entrada/saída.
-    const choppNoSaldo = mesDb === 'Dezembro' && choppRecebidoCentavos > 0;
-    const saldoExibido = choppNoSaldo ? saldoAtual + choppRecebidoCentavos / 100 : saldoAcumuladoLoop;
+    const choppNoSaldo = mesDb === 'Dezembro' && choppSaldoCentavos !== 0;
+    const saldoExibido = choppNoSaldo ? saldoAtual + choppSaldoCentavos / 100 : saldoAcumuladoLoop;
     return { mesAbbr, arrec, rendM, saidaM, saldo: saldoExibido, meta, choppNoSaldo };
   });
 
@@ -609,7 +609,7 @@ const App = () => {
           <div className="relative z-10 mb-8">
             <p className="text-[10px] text-white/60 font-black uppercase tracking-widest mb-2">Saldo real da conta</p>
             <h1 className="text-5xl font-black tracking-tighter">R$ {saldoAtual.toLocaleString('pt-BR')}</h1>
-            <p className="mt-3 text-xs font-bold text-emerald-200">🍺 Saldo considerando Chopp: {(saldoAtual+choppRecebidoCentavos/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</p>
+            <p className="mt-3 text-xs font-bold text-emerald-200">🍺 Saldo considerando Chopp: {(saldoAtual+choppSaldoCentavos/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</p>
           </div>
 
           {/* META BRAGANÇA & PROGRESSO */}
@@ -726,7 +726,7 @@ const App = () => {
               <div>
                  <h2 className="text-xl md:text-2xl font-black text-[#061B30] uppercase tracking-widest">Evolução Mensal</h2>
                  <p className="text-[10px] text-gray-500 uppercase tracking-widest mt-1 font-bold">Histórico de Performance</p>
-                 <p className="text-[10px] text-gray-500 mt-2">Dezembro inclui o Chopp recebido no saldo. Fechamentos anteriores preservados.</p>
+                 <p className="text-[10px] text-gray-500 mt-2">Dezembro inclui o saldo líquido do Chopp (recebimentos menos pagamentos ao fornecedor). Fechamentos anteriores preservados.</p>
               </div>
               <button onClick={() => setActiveModal(null)} className="text-gray-400 hover:text-red-500 font-black text-3xl leading-none transition-colors">×</button>
             </div>
@@ -752,7 +752,7 @@ const App = () => {
                      <td className="py-4 pr-1 text-red-500">{item.saidaM > 0 ? `-${item.saidaM.toLocaleString('pt-BR')}` : '—'}</td>
                      <td className="py-4 pr-1 text-[#CBAA61] whitespace-nowrap">
                        R$ {item.saldo.toLocaleString('pt-BR')}
-                       {item.choppNoSaldo&&<div className="text-[9px] font-semibold text-emerald-600">Inclui Chopp: +{moeda(choppRecebidoCentavos/100)}</div>}
+                       {item.choppNoSaldo&&<div className="text-[9px] font-semibold text-emerald-600">Inclui Chopp: {moeda(choppSaldoCentavos/100)}</div>}
                      </td>
                      <td className={`py-4 text-right ${item.arrec >= item.meta ? 'text-emerald-500' : 'text-gray-400'}`}>
                        {item.arrec > 0 ? `${((item.arrec/item.meta)*100).toFixed(0)}%` : '0%'}

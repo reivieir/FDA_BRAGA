@@ -2,8 +2,10 @@ import React,{useEffect,useState} from 'react';
 
 type Pessoa={id:number;nome:string;pago_centavos:number};
 type Pagamento={id:number;participante_id:number;nome:string;valor_centavos:number;criado_em:string};
-type ChoppData={litros:number;preco_litro_centavos:number;ajuste_total_centavos:number;adiantamento_fornecedor_centavos:number;participantes:Pessoa[];pagamentos:Pagamento[];total_pago_centavos:number};
+type PagamentoFornecedor={id:number;valor_centavos:number;criado_em:string};
+type ChoppData={litros:number;preco_litro_centavos:number;ajuste_total_centavos:number;adiantamento_fornecedor_centavos:number;total_pago_fornecedor_centavos:number;pagamentos_fornecedor:PagamentoFornecedor[];participantes:Pessoa[];pagamentos:Pagamento[];total_pago_centavos:number};
 type Props={supabase:any;close:()=>void;onPayment:(cents:number)=>void};
+const saldoLiquido=(d:ChoppData)=>Number(d?.total_pago_centavos||0)-Number(d?.total_pago_fornecedor_centavos??d?.adiantamento_fornecedor_centavos??0);
 const dinheiro=(centavos:number)=> (centavos/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 export default function Chopp({supabase,close,onPayment}:Props){
   const [dados,D]=useState<ChoppData|null>(null);
@@ -13,6 +15,7 @@ export default function Chopp({supabase,close,onPayment}:Props){
   const [senha,S]=useState('');
   const [participante,P]=useState('');
   const [valor,V]=useState('');
+  const [valorFornecedor,VF]=useState('');
   const [salvando,B]=useState(false);
   const [sucesso,OK]=useState('');
   const [editando,ED]=useState<number|null>(null);
@@ -23,7 +26,7 @@ export default function Chopp({supabase,close,onPayment}:Props){
     const {data,error}=await supabase.rpc('fda_chopp_consultar');
     if(!ativo)return;
     if(error) E(error.message||'Não foi possível consultar os pagamentos.');
-    else {D(data);onPayment(Number(data?.total_pago_centavos||0));}
+    else {D(data);onPayment(saldoLiquido(data));}
     L(false);
   })();return()=>{ativo=false;};},[supabase]);
   const parseCentavos=(v:string)=>{
@@ -31,7 +34,7 @@ export default function Chopp({supabase,close,onPayment}:Props){
     if(!/^\d+(\.\d{1,2})?$/.test(normal))return NaN;
     return Math.round(Number(normal)*100);
   };
-  const aplicarDados=(d:ChoppData)=>{D(d);onPayment(Number(d?.total_pago_centavos||0));};
+  const aplicarDados=(d:ChoppData)=>{D(d);onPayment(saldoLiquido(d));};
   const editar=async(p:Pagamento)=>{
     E('');OK('');
     if(!senha){E('Informe a senha ADM para editar o pagamento.');return;}
@@ -63,8 +66,33 @@ export default function Chopp({supabase,close,onPayment}:Props){
   const cota=quantidade?Math.ceil(total/(quantidade*100))*100:0;
   const metaRateio=cota*quantidade;
   const excedenteRateio=Math.max(0,metaRateio-total);
-  const adto=dados?.adiantamento_fornecedor_centavos||45000;
+  const adto=dados?.adiantamento_fornecedor_centavos??45000;
   const pago=dados?.total_pago_centavos||0;
+  const pagoFornecedor=dados?.total_pago_fornecedor_centavos??adto;
+  const restanteFornecedor=Math.max(0,total-pagoFornecedor);
+  const saldoChopp=pago-pagoFornecedor;
+  const pagarFornecedor=async(e:React.FormEvent)=>{
+    e.preventDefault();E('');OK('');
+    const cents=parseCentavos(valorFornecedor);
+    if(!Number.isSafeInteger(cents)||cents<=0||cents>restanteFornecedor){E('Informe um valor válido de até '+dinheiro(restanteFornecedor)+'.');return;}
+    if(!senha.trim()){E('Informe a senha ADM.');return;}
+    if(!window.confirm('Registrar pagamento de '+dinheiro(cents)+' ao fornecedor do Chopp?'))return;
+    B(true);
+    const {data,error}=await supabase.rpc('fda_chopp_fornecedor_registrar',{p_senha:senha.trim(),p_valor_centavos:cents});
+    B(false);
+    if(error){E(error.message||'Não foi possível registrar o pagamento.');return;}
+    aplicarDados(data);VF('');OK('Pagamento ao fornecedor de '+dinheiro(cents)+' registrado.');
+  };
+  const estornarFornecedor=async(p:PagamentoFornecedor)=>{
+    E('');OK('');
+    if(!senha.trim()){E('Informe a senha ADM.');return;}
+    if(!window.confirm('Estornar o registro de '+dinheiro(p.valor_centavos)+' ao fornecedor?'))return;
+    B(true);
+    const {data,error}=await supabase.rpc('fda_chopp_fornecedor_estornar',{p_senha:senha.trim(),p_pagamento_id:p.id});
+    B(false);
+    if(error){E(error.message||'Não foi possível estornar o registro.');return;}
+    aplicarDados(data);OK('Registro de pagamento ao fornecedor estornado.');
+  };
   const pagar=async(e:React.FormEvent)=>{
     e.preventDefault();E('');OK('');
     if(!participante){E('Selecione quem fez o pagamento.');return;}
@@ -90,27 +118,46 @@ export default function Chopp({supabase,close,onPayment}:Props){
         <p className="text-xs text-white/70">Valor total do chopp com frete</p>
         {quantidade>0&&<div className="mt-4 rounded-2xl bg-white/10 p-3"><p className="text-xs text-white/75">Valor por pessoa ({quantidade} participantes)</p><p className="mt-1 text-2xl font-black">{dinheiro(cota)}</p><p className="mt-1 text-xs text-white/70">Meta do rateio: {dinheiro(metaRateio)}{excedenteRateio>0?' · Excedente previsto: '+dinheiro(excedenteRateio):''}</p></div>}
         <div className="grid grid-cols-2 gap-3 mt-5">
-          <div className="rounded-2xl bg-white/10 p-3"><p className="text-xs text-white/75">Adiantamento ao fornecedor</p><p className="mt-1 text-lg font-black">{dinheiro(adto)}</p></div>
-          <div className="rounded-2xl bg-white/10 p-3"><p className="text-xs text-white/75">Restante ao fornecedor</p><p className="mt-1 text-lg font-black">{dinheiro(total-adto)}</p></div>
+          <div className="rounded-2xl bg-white/10 p-3"><p className="text-xs text-white/75">Total pago ao fornecedor</p><p className="mt-1 text-lg font-black">{dinheiro(pagoFornecedor)}</p></div>
+          <div className={"rounded-2xl p-3 "+(restanteFornecedor===0?"bg-emerald-700/40":"bg-white/10")}><p className="text-xs text-white/75">Restante ao fornecedor</p><p className="mt-1 text-lg font-black">{dinheiro(restanteFornecedor)}</p>{restanteFornecedor===0&&<p className="text-xs font-bold text-emerald-200">✓ Quitado</p>}</div>
           <div className="rounded-2xl bg-emerald-700/40 p-3"><p className="text-xs text-white/75">Recebido dos membros</p><p className="mt-1 text-lg font-black">{dinheiro(pago)}</p></div>
           <div className="rounded-2xl bg-white/10 p-3"><p className="text-xs text-white/75">Falta para cobrir o custo</p><p className="mt-1 text-lg font-black">{dinheiro(Math.max(0,total-pago))}</p></div>
         </div>
-        <p className="mt-3 text-xs text-white/60">O adiantamento de R$ 450,00 é separado dos pagamentos dos participantes e não foi lançado como arrecadação.</p>
+        <div className="mt-3 rounded-2xl bg-white/10 p-3"><p className="text-xs text-white/75">Saldo em caixa do Chopp</p><p className={"mt-1 text-2xl font-black "+(saldoChopp<0?"text-red-200":"text-emerald-200")}>{dinheiro(saldoChopp)}</p><p className="text-xs text-white/60 mt-1">Recebido dos participantes menos os pagamentos ao fornecedor, incluindo o adiantamento.</p></div>
       </div>
       {erro&&<p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-red-700">{erro}</p>}
       {sucesso&&<p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-emerald-800">{sucesso}</p>}
       <div className="rounded-3xl bg-white p-5 shadow-sm">
-        <div className="flex justify-between items-center gap-3 mb-3">
-          <h2 className="text-xl font-black">Pagamentos por participante</h2>
-          <button className="rounded-xl border px-3 py-2 text-sm font-bold" type="button" onClick={()=>{A(!admin);S('');E('');ED(null);VE('');}}>
+        <div className="flex justify-between items-center gap-3">
+          <h2 className="text-xl font-black">Administração</h2>
+          <button className="rounded-xl border px-3 py-2 text-sm font-bold" type="button" onClick={()=>{A(!admin);S('');E('');ED(null);VE('');VF('');}}>
             {admin?'Fechar ADM':'🔒 Modo ADM'}
           </button>
         </div>
-        {admin&&<div className="mb-4 rounded-xl border border-sky-200 bg-sky-50 p-3 space-y-2">
-          <label htmlFor="chopp-senha" className="block text-sm font-bold">Senha ADM para adicionar, editar ou excluir</label>
-          <input id="chopp-senha" className={field} type="password" autoComplete="off" value={senha} onChange={e=>S(e.target.value)} placeholder="Informe sua senha ADM"/>
-          <p className="text-xs text-gray-600">A senha é validada pelo banco a cada alteração.</p>
+        {admin&&<div className="mt-4 rounded-xl border border-sky-200 bg-sky-50 p-3 space-y-2">
+          <label htmlFor="chopp-senha" className="block text-sm font-bold">Senha ADM</label>
+          <input id="chopp-senha" className={field} type="password" inputMode="numeric" autoComplete="off" value={senha} onChange={e=>S(e.target.value)} placeholder="Informe sua senha ADM"/>
+          <p className="text-xs text-gray-600">A senha é usada nos lançamentos de participantes e fornecedor.</p>
         </div>}
+      </div>
+      <div className="rounded-3xl bg-white p-5 shadow-sm">
+        <h2 className="text-xl font-black">Pagamentos ao fornecedor</h2>
+        <div className="mt-3 flex justify-between border-b border-gray-100 py-3"><span>Adiantamento já pago</span><strong>{dinheiro(adto)}</strong></div>
+        {(dados?.pagamentos_fornecedor||[]).map(p=><div key={p.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 py-3">
+          <div><p className="font-bold">{dinheiro(p.valor_centavos)}</p><p className="text-xs text-gray-500">Registrado em {new Date(p.criado_em).toLocaleDateString('pt-BR')}</p></div>
+          {admin&&<button type="button" className="rounded-lg border border-red-200 px-3 py-2 text-xs font-bold text-red-700" disabled={salvando} onClick={()=>estornarFornecedor(p)}>Estornar registro</button>}
+        </div>)}
+        <div className="mt-3 flex justify-between font-bold"><span>Saldo a pagar</span><span className={restanteFornecedor===0?'text-emerald-700':'text-amber-700'}>{dinheiro(restanteFornecedor)}</span></div>
+        {admin&&restanteFornecedor>0&&<form className="mt-4 space-y-3" onSubmit={pagarFornecedor}>
+          <label className="block text-sm font-bold" htmlFor="valor-fornecedor">Valor pago à empresa (R$)</label>
+          <input id="valor-fornecedor" className={field} inputMode="decimal" value={valorFornecedor} onChange={e=>VF(e.target.value)} placeholder="Ex.: 1.325,00" required/>
+          <button type="button" className="w-full rounded-xl border px-4 py-3 font-bold text-[#0D6B8C]" onClick={()=>VF((restanteFornecedor/100).toFixed(2).replace('.',','))}>Preencher saldo restante</button>
+          <button type="submit" className={btn+' w-full'} disabled={salvando||carregando}>{salvando?'Salvando...':'Registrar pagamento ao fornecedor'}</button>
+        </form>}
+        {!admin&&restanteFornecedor>0&&<p className="mt-3 text-sm text-gray-500">Abra o Modo ADM para lançar um pagamento.</p>}
+      </div>
+      <div className="rounded-3xl bg-white p-5 shadow-sm">
+        <h2 className="text-xl font-black mb-3">Pagamentos por participante</h2>
         {carregando?<p>Carregando pagamentos...</p>:dados?.participantes.map(p=><div className="border-b border-gray-100 py-3" key={p.id}>
           <div className="flex justify-between gap-4">
             <span className="font-semibold">{p.nome}</span>

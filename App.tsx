@@ -52,7 +52,7 @@ const App = () => {
   // Controles de Telas e Modais
   const [selectedMembroId, setSelectedMembroId] = useState<number | null>(null);
   const [selectedMonth, setSelectedMonth] = useState<string | null>(null); 
-  const [activeModal, setActiveModal] = useState<string | null>(new URLSearchParams(location.search).has('amigo') ? 'amigo' : new URLSearchParams(location.search).has('natal') ? 'natal' : new URLSearchParams(location.search).has('compras') ? 'compras' : null); 
+  const [activeModal, setActiveModal] = useState<string | null>(new URLSearchParams(location.search).has('amigo') ? 'amigo' : new URLSearchParams(location.search).has('natal') ? 'natal' : new URLSearchParams(location.search).has('compras') ? 'compras' : new URLSearchParams(location.search).has('mega') ? 'mega' : null); 
   const [expandedGrupo, setExpandedGrupo] = useState<number | null>(null);
   const [showLogin, setShowLogin] = useState(false);
   const [senha, setSenha] = useState('');
@@ -189,6 +189,7 @@ const App = () => {
   if (activeModal === 'amigo') return <AmigoSecreto supabase={supabase} close={()=>{history.replaceState(null,'',location.pathname);setActiveModal(null);}}/>;
   if (activeModal === 'chopp') return <Chopp supabase={supabase} close={()=>setActiveModal(null)} onPayment={setChoppSaldoCentavos}/>;
   if (activeModal === 'natal') return <CadastroNatal supabase={supabase} close={()=>{history.replaceState(null,'',location.pathname);setActiveModal(null);}}/>;
+  if (activeModal === 'mega') return <MegaSena close={()=>{history.replaceState(null,'',location.pathname);setActiveModal(null);window.scrollTo(0,0);}}/>;
   if (activeModal === 'compras') return <Compras supabase={supabase} close={()=>{history.replaceState(null,'',location.pathname);setActiveModal(null);}}/>;
   if (activeModal === 'resumo' && resumoAutorizado) {
     const totalPago = resumoMembros.reduce((total, m) => total + m.pago, 0);
@@ -654,6 +655,12 @@ const App = () => {
             </svg>
             <span className="text-[10px] font-black uppercase tracking-widest text-center leading-tight">Compras</span>
           </button>
+          <button onClick={()=>{history.replaceState(null,'','?mega');setActiveModal('mega');window.scrollTo(0,0);}} className="bg-[#CBAA61] hover:bg-[#BCA15D] text-[#061B30] rounded-3xl p-5 flex flex-col items-center justify-center gap-3 transition-transform hover:-translate-y-1 shadow-md">
+            <svg aria-hidden="true" className="w-6 h-6 opacity-80" viewBox="0 0 24 24" fill="currentColor">
+              {[0,90,180,270].map(a=><path key={a} transform={'rotate('+a+' 12 12)'} d="M12 11C9 8 5 5 8 2Q10 0 12 2Q14 0 16 2C19 5 15 8 12 11Z"/>)}
+            </svg>
+            <span className="text-[10px] font-black uppercase tracking-widest text-center leading-tight">Mega-Sena</span>
+          </button>
 
 
           <button onClick={() => { setResumoAutorizado(false); setSenhaResumo(''); setErroResumo(''); setShowLogin(false); setSenha(''); setActiveModal('resumo'); }} className="bg-[#CBAA61] hover:bg-[#BCA15D] text-[#061B30] rounded-3xl p-5 flex flex-col items-center justify-center gap-3 transition-transform hover:-translate-y-1 shadow-md">
@@ -1003,6 +1010,66 @@ const App = () => {
     </div>
   );
 };
+
+function MegaSena({close}: {close: () => void}) {
+  const nomes = 'Helio Andréa Reinaldo Amanda Gilson Clarice Tonhão Helena Jair Paty Pablo Juninho Giovani Katia Rafael Cintia Silvio Adriana Adriano Angela Vinicius Estefani Juan Julia'.split(' ');
+  // Os dez jogos da mensagem mantêm seus números. O 11º é a aposta A do primeiro recibo de sete dezenas.
+  const jogos = [
+    '01 04 11 31 34 44 56',
+    '01 16 24 35 38 48 49',
+    '24 27 29 39 50 55 58',
+    '05 09 14 30 43 50 51',
+    '09 10 15 22 25 32 47',
+    '02 06 12 17 32 53 59',
+    '13 18 19 42 57 59 60',
+    '08 13 21 26 36 37 46',
+    '03 20 21 33 41 52 54',
+    '07 23 28 33 40 45 56',
+    '04 10 17 22 37 40 59',
+    '01 09 16 27 29 60',
+    '02 10 16 33 48 51',
+    '07 21 25 38 55 60'
+  ].map(jogo => jogo.split(' '));
+  const grupos = [{qtd:7, valor:42}, {qtd:6, valor:6}].map(g => ({
+    ...g, linhas: jogos.map((bolas,i)=>({bolas,i})).filter(j=>j.bolas.length===g.qtd)
+  }));
+  const total = grupos.reduce((s,g)=>s+g.linhas.length*g.valor,0);
+  const reais = (v:number)=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+  return <main className="min-h-screen bg-[#061B30] text-white px-3 py-6">
+    <div className="mx-auto max-w-xl space-y-5">
+      <button onClick={close} className="text-sm font-bold text-[#CBAA61] py-2">← Voltar ao início</button>
+      <header className="rounded-3xl bg-emerald-800 p-5 shadow-lg">
+        <p className="text-xs font-bold uppercase tracking-widest text-emerald-100">Bolão • Concurso 3100</p>
+        <h1 className="mt-1 text-3xl font-black">Mega-Sena</h1>
+        <div className="mt-5 grid grid-cols-2 gap-2">
+          <div><p className="text-sm">{jogos.length} jogos</p><strong className="text-xl">{reais(total)}</strong></div>
+          <div><p className="text-sm">{nomes.length} cotas</p><strong className="text-xl">{reais(total/nomes.length)}</strong> cada</div>
+        </div>
+      </header>
+      <nav className="flex gap-2 text-sm font-bold" aria-label="Bolão">
+        <button className="flex-1 rounded-xl bg-white/10 py-3 text-center" onClick={()=>document.getElementById('jogos')?.scrollIntoView()}>Jogos ({jogos.length})</button>
+        <button className="flex-1 rounded-xl bg-white/10 py-3 text-center" onClick={()=>document.getElementById('participantes')?.scrollIntoView()}>Participantes ({nomes.length})</button>
+      </nav>
+      <section id="jogos" className="space-y-4">
+        {grupos.map(g=><div key={g.qtd} className="rounded-3xl bg-white text-[#061B30] px-3 sm:px-5 py-4">
+          <h2 className="font-black text-lg">{g.linhas.length} jogos de {g.qtd} dezenas</h2>
+          <p className="text-sm text-slate-600 mb-3">{g.linhas.length} × {reais(g.valor)} = {reais(g.linhas.length*g.valor)}</p>
+          <ol className="divide-y divide-slate-100">{g.linhas.map(({bolas,i})=>
+            <li key={i} className="grid grid-cols-8 items-center gap-1 py-2 text-center tabular-nums">
+              <span className="text-xs font-bold text-slate-500" aria-label={'Jogo '+(i+1)}>{String(i+1).padStart(2,'0')}</span>
+              {bolas.map(b=><span key={b} className="mx-auto grid place-items-center aspect-square w-full max-w-10 rounded-full bg-emerald-700 text-white text-xs sm:text-base font-bold">{b}</span>)}
+            </li>)}</ol>
+        </div>)}
+      </section>
+      <section id="participantes" className="rounded-3xl bg-white/10 p-5">
+        <h2 className="text-lg font-black">Participantes ({nomes.length})</h2>
+        <ol className="mt-3 grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">{nomes.map((nome,i)=>
+          <li key={nome}><span className="mr-2 text-[#CBAA61] text-xs">{String(i+1).padStart(2,'0')}</span>{nome}</li>)}</ol>
+      </section>
+      <button onClick={close} className="w-full rounded-xl bg-[#CBAA61] text-[#061B30] py-3 font-bold">Voltar ao início</button>
+    </div>
+  </main>;
+}
 
 const container = document.getElementById('root');
 if (container) { createRoot(container).render(<App />); }

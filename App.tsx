@@ -1050,6 +1050,7 @@ function MegaSena({close}: {close: () => void}) {
         <button className="flex-1 rounded-xl bg-white/10 py-3 text-center" onClick={()=>document.getElementById('jogos')?.scrollIntoView()}>Jogos ({jogos.length})</button>
         <button className="flex-1 rounded-xl bg-white/10 py-3 text-center" onClick={()=>document.getElementById('participantes')?.scrollIntoView()}>Participantes ({nomes.length})</button>
       </nav>
+      <a href="/mega-3100.html" className="block rounded-xl bg-[#CBAA61] py-3 text-center text-[#061B30] text-sm font-bold">Ver comprovantes da Caixa (5)</a>
       <section id="jogos" className="space-y-4">
         {grupos.map(g=><div key={g.qtd} className="rounded-3xl bg-white text-[#061B30] px-3 sm:px-5 py-4">
           <h2 className="font-black text-lg">{g.linhas.length} jogos de {g.qtd} dezenas</h2>
